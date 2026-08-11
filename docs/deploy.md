@@ -1,80 +1,86 @@
 # Деплой
 
-Репозиторій: <https://github.com/TheMSiL/oriel.git> (гілка `main`)
-Проєкт Vercel: `themsils-projects/oriel` (уже створений і привʼязаний, `.vercel/` локально)
+| | |
+|---|---|
+| Продакшн | <https://oriel-peach.vercel.app> |
+| Репозиторій | <https://github.com/TheMSiL/oriel> (гілка `main`) |
+| Проєкт Vercel | `themsils-projects/oriel` |
+| База | Neon Postgres (маркетплейс Vercel), регіон `us-east-1` |
 
-## Головне обмеження: збірка ходить у базу
+Командний домен `oriel-themsils-projects.vercel.app` закритий SSO і редіректить на
+логін Vercel — публічне посилання лише `oriel-peach.vercel.app`.
+
+## Чому збірці потрібна база
 
 Це не сайт на статичних JSON — увесь контент лежить у PostgreSQL, і **`next build`
 виконує запити до бази**:
 
 - `generateStaticParams` у девʼяти маршрутах: [projects/[slug]](../src/app/(marketing)/projects/[slug]/page.tsx),
   його вкладені `gallery` / `documents` / `construction` / `apartments`,
-  [apartments/[id]](<../src/app/(marketing)/apartments/[id]/page.tsx>),
+  [apartments/[id]](<../src/app/(marketing)/apartments/[id]/page.tsx>) (перші 24 квартири),
   [commercial/[id]](<../src/app/(marketing)/commercial/[id]/page.tsx>),
   [news/[slug]](<../src/app/(marketing)/news/[slug]/page.tsx>),
   [offers/[slug]](<../src/app/(marketing)/offers/[slug]/page.tsx>)
 - [sitemap.ts](../src/app/sitemap.ts) — будує 1256 URL із бази
 
-Локальний `DATABASE_URL` вказує на `localhost:5432` (Docker). Vercel до нього не
-достукається, тож **без зовнішньої бази збірка на Vercel впаде**. Потрібен
-хостинговий Postgres із публічним доступом.
+Тому без доступного `DATABASE_URL` збірка на Vercel падає. Локальний Docker
+(`localhost:5432`) з хмари недосяжний.
 
-## Порядок дій
+## Змінні оточення
 
-### 1. Створити базу
+Neon через `vercel integration add neon` сам додав `DATABASE_URL`,
+`DATABASE_URL_UNPOOLED` і супутні `PG*`/`POSTGRES_*` у Production, Preview і
+Development. Руками додано лише:
 
-Через маркетплейс Vercel (Neon має безкоштовний тариф):
+| Змінна | Оточення | Значення |
+|---|---|---|
+| `NEXT_PUBLIC_APP_URL` | Production | `https://oriel-peach.vercel.app` |
+| `NEXT_PUBLIC_APP_URL` | Preview | `https://oriel-git-main-themsils-projects.vercel.app` |
+
+`NEXT_PUBLIC_APP_URL` читає [src/data/site.ts](../src/data/site.ts) — від нього
+залежать `metadataBase`, canonical, OG і sitemap. Без нього все посилалося б на
+`http://localhost:3000`.
+
+## Схема й дані
+
+`prisma.config.ts` робить `import 'dotenv/config'`, тобто читає `.env`, а **не**
+`.env.local`. Щоб накотити міграції на хмарну базу, `DATABASE_URL` треба задати
+явно, і саме unpooled-рядок — pooler PgBouncer не тримає сесійні блокування,
+потрібні міграціям:
 
 ```bash
-vercel integration add neon
+vercel env pull .env.local
+DATABASE_URL="<DATABASE_URL_UNPOOLED>" npx prisma migrate deploy
+DATABASE_URL="<DATABASE_URL_UNPOOLED>" npx prisma db seed
 ```
 
-Команда зупиниться на `integration_terms_acceptance_required` — умови Neon треба
-прийняти в браузері вручну, за посиланням, яке вона друкує. Це юридична згода,
-її не можна автоматизувати. Після прийняття команду повторити.
+Сід детермінований і зайняв ~111 с: 4 ЖК, 10 будинків, 22 секції, 244 поверхи,
+1188 квартир, 20 комерційних приміщень, 12 новин, 6 акцій.
 
-Підійде і будь-який інший Postgres (Supabase, Railway, власний сервер) — тоді
-рядок підключення додається вручну:
+У рантаймі застосунок використовує пулований `DATABASE_URL` — це те, що потрібно
+serverless-функціям.
 
-```bash
-vercel env add DATABASE_URL production
-```
-
-### 2. Накотити схему й наповнити даними
-
-Локально, вказавши на хмарну базу:
+## Деплой
 
 ```bash
-vercel env pull .env.production.local
-DATABASE_URL="<рядок підключення>" npx prisma migrate deploy
-DATABASE_URL="<рядок підключення>" npx prisma db seed
-```
-
-Сід детермінований: 1 забудовник, 4 ЖК, 1188 квартир, комерція, новини, акції,
-документи, хід будівництва. Повторний запуск дає той самий результат.
-
-### 3. Задати публічну адресу
-
-`NEXT_PUBLIC_SITE_URL` використовується в canonical, OG і sitemap:
-
-```bash
-vercel env add NEXT_PUBLIC_SITE_URL production   # https://<домен>
-```
-
-### 4. Деплой
-
-```bash
-vercel deploy --prod
+vercel deploy --prod --yes
 ```
 
 `postinstall` у [package.json](../package.json) робить `prisma generate`, тож
-`src/generated` у репозиторії не потрібен.
+`src/generated` у репозиторії тримати не треба. Збірка ~1 хв.
 
-## Що перевірити після деплою
+## Перевірено на продакшні
 
-- `/` — герой, секції зʼявляються при скролі
-- `/apartments` — фільтри змінюють URL і результати
-- `/sitemap.xml` — 1256 URL
-- `/projects/riva` — генплан клікабельний, вибір квартири працює
-- Форма заявки — повертає номер звернення (у базу навмисно нічого не пишеться)
+- `/`, `/apartments`, `/projects/riva`, `/commercial`, `/news`, `/offers`,
+  `/contacts`, `/apartments/compare`, `/robots.txt` — усі 200
+- `/sitemap.xml` — 1256 `<loc>`, домен правильний
+- canonical на головній — `https://oriel-peach.vercel.app`
+- фільтри працюють: `?areaTo=32` дає 0 результатів, без фільтрів — 12 карток на сторінку
+- сортування працює: `sort=price-asc` і `sort=price-desc` дають різні перші картки
+
+## Локальна розробка після підключення Neon
+
+`vercel integration add neon` перезаписав `.env.local`, а Next.js читає його
+поверх `.env`. Тобто `npm run dev` тепер ходить у Neon, а не в Docker. Дані
+однакові (той самий сід). Щоб повернутися на локальний Postgres — видалити
+`.env.local` або закоментувати в ньому `DATABASE_URL`.
