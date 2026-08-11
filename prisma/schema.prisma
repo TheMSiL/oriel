@@ -1,0 +1,852 @@
+// ORIEL Development — схема даних
+// Ієрархія: Developer → Project → Building → Section → Floor → Apartment
+// Гроші зберігаються у мінімальних одиницях (копійках) типом BigInt.
+// Площі — Decimal(6,2). Float для грошей і площ не використовується.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum ApartmentStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+}
+
+enum ProjectStatus {
+  ANNOUNCED // анонсовано
+  IN_PROGRESS // будується
+  COMMISSIONING // введення в експлуатацію
+  COMPLETED // зданий
+}
+
+enum ProjectClass {
+  BUSINESS
+  PREMIUM
+}
+
+enum BuildingStatus {
+  FOUNDATION
+  FRAME
+  FACADE
+  FINISHING
+  COMPLETED
+}
+
+enum CommercialPurpose {
+  RETAIL
+  OFFICE
+  RESTAURANT
+  SERVICE
+  SHOWROOM
+}
+
+enum CommercialStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+}
+
+enum DocumentCategory {
+  PERMITS // дозвільна документація
+  LICENSES // ліцензії
+  LAND // право на землю
+  CERTIFICATES // сертифікати
+  TECHNICAL // технічні документи
+}
+
+enum NewsCategory {
+  COMPANY
+  CONSTRUCTION
+  NEW_PROJECTS
+  PROMOTIONS
+  ARCHITECTURE
+  LIFESTYLE
+}
+
+enum InfrastructureCategory {
+  SCHOOL
+  KINDERGARTEN
+  CAFE
+  RESTAURANT
+  SUPERMARKET
+  SPORT
+  MEDICAL
+  PARK
+  TRANSPORT
+  METRO
+  MALL
+}
+
+enum LeadType {
+  CONSULTATION // консультація
+  VIEWING // перегляд
+  BOOKING // бронювання
+  CALLBACK // зворотний дзвінок
+  COMMERCIAL // запит комерційної нерухомості
+  PRESENTATION // отримання презентації
+  PAYMENT_PLAN // запит умов розтермінування
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  VIEWING
+  RESERVED
+  WON
+  LOST
+}
+
+enum CrmSyncStatus {
+  PENDING
+  SYNCED
+  FAILED
+  SKIPPED
+}
+
+enum MediaCategory {
+  EXTERIOR // екстер'єр
+  TERRITORY // територія
+  LOBBY // лобі
+  APARTMENTS // квартири
+  VIEWS // види
+  EVENING // вечір
+}
+
+enum ApartmentPlanKind {
+  SCHEMATIC // 2D планування
+  FURNISHED // мебльоване планування
+  VISUAL_3D // 3D-візуалізація
+}
+
+enum OfferKind {
+  DOWN_PAYMENT_DISCOUNT
+  PAYMENT_PLAN
+  PARKING_GIFT
+  LIMITED_COLLECTION
+  READY_APARTMENTS
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Компанія
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Developer {
+  id       String @id @default(cuid())
+  slug     String @unique
+  name     String
+  legalName String
+  tagline  String
+  about    String
+  founded  Int
+
+  phone   String
+  email   String
+  address String
+
+  yearsOnMarket   Int
+  completedHouses Int
+  familiesHoused  Int
+  squareMetres    Int
+
+  projects Project[]
+  managers Manager[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Manager {
+  id       String  @id @default(cuid())
+  name     String
+  role     String
+  phone    String
+  email    String
+  photoUrl String?
+  languages String[] @default([])
+
+  developerId String
+  developer   Developer @relation(fields: [developerId], references: [id], onDelete: Cascade)
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  leads Lead[]
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([developerId])
+  @@index([projectId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Житловий комплекс
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Project {
+  id   String @id @default(cuid())
+  slug String @unique
+  name String // VERDE
+  nameUk String // ВЕРДЕ
+  tagline String // «Квартал усередині парку»
+  district String // Липова Алея
+  address  String
+
+  developerId String
+  developer   Developer @relation(fields: [developerId], references: [id], onDelete: Cascade)
+
+  status ProjectStatus
+  class  ProjectClass
+
+  concept     String // 2–3 абзаци концепції
+  description String // коротке текстове превʼю
+  architect   String
+
+  buildingsCount Int
+  floorsMin      Int
+  floorsMax      Int
+  apartmentsTotal Int
+
+  completionYear    Int
+  completionQuarter Int // 1..4
+
+  landAreaHa    Decimal @db.Decimal(6, 2)
+  greenAreaHa   Decimal @db.Decimal(6, 2)
+  parkingPlaces Int
+  ceilingHeight Decimal @db.Decimal(3, 2)
+
+  latitude  Float
+  longitude Float
+
+  heroImage       String
+  masterplanImage String
+  cardImage       String
+  ogImage         String
+
+  // Позиція центру карти генплану (viewBox SVG)
+  masterplanViewBox String @default("0 0 1600 1000")
+
+  seoTitle       String?
+  seoDescription String?
+
+  highlights ProjectHighlight[]
+  buildings  Building[]
+  apartments Apartment[]
+  commercialUnits CommercialUnit[]
+  infrastructure  InfrastructurePoint[]
+  constructionUpdates ConstructionUpdate[]
+  documents  Document[]
+  gallery    ProjectImage[]
+  faqs       ProjectFaq[]
+  offers     Offer[]
+  news       NewsArticle[]
+  leads      Lead[]
+  managers   Manager[]
+
+  isPublished Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([isPublished, sortOrder])
+}
+
+model ProjectHighlight {
+  id    String @id @default(cuid())
+  title String
+  value String
+  description String?
+  icon  String
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([projectId])
+}
+
+model ProjectImage {
+  id       String        @id @default(cuid())
+  url      String
+  alt      String
+  category MediaCategory
+  width    Int
+  height   Int
+  caption  String?
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([projectId, category])
+}
+
+model ProjectFaq {
+  id       String @id @default(cuid())
+  question String
+  answer   String
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([projectId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Будинок → Секція → Поверх
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Building {
+  id     String @id @default(cuid())
+  code   String // B1
+  name   String // Будинок 1
+  number Int
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  status      BuildingStatus
+  floorsCount Int
+  sectionsCount Int
+
+  completionYear    Int
+  completionQuarter Int
+
+  // Геометрія на генплані: список точок полігона "x,y x,y ..." у координатах viewBox
+  shapePoints String
+  labelX      Float
+  labelY      Float
+
+  facadeImage String? // рендер фасаду для селектора
+  facadeViewBox String @default("0 0 900 1200")
+
+  description String?
+
+  sections   Section[]
+  floors     Floor[]
+  apartments Apartment[]
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, code])
+  @@index([projectId])
+  @@index([status])
+}
+
+model Section {
+  id     String @id @default(cuid())
+  code   String // S1
+  name   String // Секція 1
+  number Int
+
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  floorsCount Int
+
+  // Смуга секції на фасаді будинку (координати viewBox фасаду)
+  facadeX      Float @default(0)
+  facadeWidth  Float @default(0)
+
+  floors     Floor[]
+  apartments Apartment[]
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([buildingId, code])
+  @@index([buildingId])
+}
+
+model Floor {
+  id     String @id @default(cuid())
+  number Int // номер поверху
+
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  planImage   String // план поверху
+  planViewBox String @default("0 0 1200 900")
+
+  apartmentsCount Int
+
+  apartments Apartment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sectionId, number])
+  @@index([buildingId])
+  @@index([sectionId])
+  @@index([number])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Квартира
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Apartment {
+  id       String @id @default(cuid())
+  publicId String @unique // verde-b1-s2-f09-04 — стабільний SEO-URL
+  number   String // 04
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  floorId String
+  floor   Floor  @relation(fields: [floorId], references: [id], onDelete: Cascade)
+
+  rooms       Int // 0 = студія
+  area        Decimal  @db.Decimal(6, 2)
+  livingArea  Decimal? @db.Decimal(6, 2)
+  kitchenArea Decimal? @db.Decimal(6, 2)
+  balconyArea Decimal? @db.Decimal(6, 2)
+  terraceArea Decimal? @db.Decimal(6, 2)
+
+  floorNumber   Int
+  ceilingHeight Decimal @db.Decimal(3, 2)
+
+  priceMinor              BigInt // копійки
+  pricePerSquareMeterMinor BigInt // копійки за м²
+
+  status ApartmentStatus @default(AVAILABLE)
+
+  hasBalcony Boolean @default(false)
+  hasTerrace Boolean @default(false)
+  isDuplex   Boolean @default(false)
+
+  view        String? // park | city | river | courtyard | panoramic
+  orientation String? // Пн, Пд-Зх ...
+
+  planImage          String
+  furnishedPlanImage String?
+  visual3dImage      String?
+
+  // Полігон квартири на плані поверху
+  shapePoints String?
+
+  completionYear    Int
+  completionQuarter Int
+
+  features ApartmentFeature[]
+  images   ApartmentImage[]
+  plans    ApartmentPlan[]
+  offers   Offer[]           @relation("ApartmentOffers")
+  leads    Lead[]
+  interests LeadInterest[]
+
+  soldAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([buildingId])
+  @@index([sectionId])
+  @@index([floorId])
+  @@index([rooms])
+  @@index([priceMinor])
+  @@index([area])
+  @@index([status])
+  @@index([floorNumber])
+  @@index([projectId, status])
+  @@index([status, rooms, priceMinor])
+}
+
+model ApartmentFeature {
+  id    String @id @default(cuid())
+  code  String // panoramic-glazing
+  label String // Панорамне скління
+  icon  String
+
+  apartmentId String
+  apartment   Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([apartmentId])
+}
+
+model ApartmentImage {
+  id     String @id @default(cuid())
+  url    String
+  alt    String
+  width  Int
+  height Int
+
+  apartmentId String
+  apartment   Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([apartmentId])
+}
+
+model ApartmentPlan {
+  id     String            @id @default(cuid())
+  kind   ApartmentPlanKind
+  url    String
+  alt    String
+  width  Int
+  height Int
+
+  apartmentId String
+  apartment   Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([apartmentId, kind])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Комерція
+// ─────────────────────────────────────────────────────────────────────────────
+
+model CommercialUnit {
+  id       String @id @default(cuid())
+  publicId String @unique
+  number   String
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  buildingCode String
+  purpose      CommercialPurpose
+  status       CommercialStatus  @default(AVAILABLE)
+
+  area        Decimal @db.Decimal(7, 2)
+  floorNumber Int
+  ceilingHeight Decimal @db.Decimal(3, 2)
+
+  priceMinor              BigInt
+  pricePerSquareMeterMinor BigInt
+
+  hasSeparateEntrance Boolean @default(true)
+  hasShopWindow       Boolean @default(false)
+  hasVentilation      Boolean @default(false)
+  powerKw             Int
+
+  description String
+  planImage   String
+  image       String
+
+  leads     Lead[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([purpose])
+  @@index([status])
+  @@index([priceMinor])
+  @@index([area])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Інфраструктура
+// ─────────────────────────────────────────────────────────────────────────────
+
+model InfrastructurePoint {
+  id       String                 @id @default(cuid())
+  name     String
+  category InfrastructureCategory
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  latitude  Float
+  longitude Float
+
+  walkMinutes  Int
+  driveMinutes Int?
+  distanceM    Int
+
+  description String?
+
+  sortOrder Int @default(0)
+
+  @@index([projectId, category])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Хід будівництва
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ConstructionUpdate {
+  id String @id @default(cuid())
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  buildingCode String? // null = по всьому комплексу
+
+  year  Int
+  month Int // 1..12
+  date  DateTime
+
+  title       String
+  description String
+
+  overallProgress Int // 0..100
+
+  stages ConstructionStage[]
+  images ConstructionImage[]
+
+  videoUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, year, month])
+  @@index([projectId])
+}
+
+model ConstructionStage {
+  id       String @id @default(cuid())
+  label    String // Моноліт
+  progress Int // 0..100
+
+  updateId String
+  update   ConstructionUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([updateId])
+}
+
+model ConstructionImage {
+  id     String @id @default(cuid())
+  url    String
+  alt    String
+  width  Int
+  height Int
+
+  updateId String
+  update   ConstructionUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+
+  sortOrder Int @default(0)
+
+  @@index([updateId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Документи та файли
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Document {
+  id       String           @id @default(cuid())
+  title    String
+  category DocumentCategory
+  issuedAt DateTime
+  number   String?
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  fileId String
+  file   UploadedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  previewImage String?
+  isPublished  Boolean @default(true)
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, category])
+}
+
+model UploadedFile {
+  id           String @id @default(cuid())
+  originalName String
+  storageKey   String @unique
+  url          String
+  mimeType     String
+  sizeBytes    Int
+  checksum     String?
+
+  documents Document[]
+
+  createdAt DateTime @default(now())
+
+  @@index([mimeType])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Акції та новини
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Offer {
+  id    String    @id @default(cuid())
+  slug  String    @unique
+  kind  OfferKind
+  title String
+  subtitle String
+  description String
+  conditions  String[] @default([])
+
+  startsAt DateTime
+  endsAt   DateTime?
+
+  badge String? // «-10% на перший внесок»
+  image String
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  apartments Apartment[] @relation("ApartmentOffers")
+
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@index([projectId])
+}
+
+model NewsArticle {
+  id      String       @id @default(cuid())
+  slug    String       @unique
+  title   String
+  excerpt String
+  content String
+  category NewsCategory
+
+  coverImage String
+  coverAlt   String
+  gallery    String[] @default([])
+
+  publishedAt DateTime
+  readMinutes Int      @default(3)
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  seoTitle       String?
+  seoDescription String?
+
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([publishedAt])
+  @@index([isPublished, publishedAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Заявки
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Lead {
+  id String @id @default(cuid())
+
+  name    String
+  phone   String
+  email   String?
+  comment String?
+
+  type   LeadType
+  status LeadStatus @default(NEW)
+  source String // hero-form | apartment-page | payment-plan | ...
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  apartmentId String?
+  apartment   Apartment? @relation(fields: [apartmentId], references: [id], onDelete: SetNull)
+
+  commercialUnitId String?
+  commercialUnit   CommercialUnit? @relation(fields: [commercialUnitId], references: [id], onDelete: SetNull)
+
+  managerId String?
+  manager   Manager? @relation(fields: [managerId], references: [id], onDelete: SetNull)
+
+  pageUrl  String?
+  referrer String?
+
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  utmTerm     String?
+
+  crmStatus CrmSyncStatus @default(PENDING)
+  crmId     String?
+  crmError  String?
+  crmSyncedAt DateTime?
+
+  interests LeadInterest[]
+  auditEntries LeadAuditEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([projectId])
+  @@index([type])
+  @@index([crmStatus])
+}
+
+model LeadInterest {
+  id String @id @default(cuid())
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  apartmentId String
+  apartment   Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  note String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([leadId, apartmentId])
+  @@index([apartmentId])
+}
+
+model LeadAuditEntry {
+  id String @id @default(cuid())
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  action    String // created | crm-sync | crm-failed | status-changed
+  details   String?
+  ipHash    String?
+  userAgent String?
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+  @@index([createdAt])
+}

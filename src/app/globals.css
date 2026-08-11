@@ -1,26 +1,419 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '../styles/tokens.css';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* ─────────────────────────────────────────────────────────────────────────────
+   Tailwind theme — токени стають утилітами (bg-milk, text-graphite, ...)
+   ───────────────────────────────────────────────────────────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-milk: var(--color-milk);
+  --color-warm-white: var(--color-warm-white);
+  --color-sand: var(--color-sand);
+  --color-beige: var(--color-beige);
+  --color-stone: var(--color-stone);
+  --color-gray-light: var(--color-gray-light);
+  --color-graphite: var(--color-graphite);
+  --color-chocolate: var(--color-chocolate);
+  --color-sage: var(--color-sage);
+  --color-sage-deep: var(--color-sage-deep);
+  --color-sage-soft: var(--color-sage-soft);
+  --color-bronze: var(--color-bronze);
+
+  --color-base: var(--bg-base);
+  --color-elevated: var(--bg-elevated);
+  --color-alt: var(--bg-alt);
+  --color-inverse: var(--bg-inverse);
+
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-ink-inverse: var(--text-inverse);
+
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-line-inverse: var(--border-inverse);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+
+  --color-status-available: var(--status-available);
+  --color-status-reserved: var(--status-reserved);
+  --color-status-sold: var(--status-sold);
+
+  --font-display: var(--font-unbounded), 'Segoe UI', system-ui, sans-serif;
+  --font-sans: var(--font-manrope), 'Segoe UI', system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), Georgia, 'Times New Roman', serif;
+
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --ease-expo: var(--ease-out-expo);
+  --ease-soft: var(--ease-in-out-soft);
+
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
+
+  --container-max: 1440px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ─────────────────────────────────────────────────────────────────────────────
+   Base
+   ───────────────────────────────────────────────────────────────────────── */
+@layer base {
+  * {
+    border-color: var(--border-subtle);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-manrope), 'Segoe UI', system-ui, sans-serif;
+    font-size: var(--text-body);
+    line-height: 1.65;
+    font-feature-settings:
+      'kern' 1,
+      'liga' 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-unbounded), 'Segoe UI', system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+
+  /* Приховуємо системний фокус там, де ми малюємо власний */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Тонкий скролбар у теплій палітрі */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-stone) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-stone);
+    border-radius: var(--radius-full);
+    border: 3px solid var(--bg-base);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ─────────────────────────────────────────────────────────────────────────────
+   Утиліти проєкту
+   ───────────────────────────────────────────────────────────────────────── */
+@layer utilities {
+  .font-display {
+    font-family: var(--font-unbounded), 'Segoe UI', system-ui, sans-serif;
+  }
+
+  .font-serif-accent {
+    font-family: var(--font-cormorant), Georgia, serif;
+  }
+
+  /**
+   * Типографічні утиліти навмисно НЕ починаються з `text-`:
+   * tailwind-merge вважав би їх конфліктними з `text-<колір>`
+   * і мовчки викидав розмір шрифту.
+   */
+  .type-hero {
+    font-size: var(--text-hero);
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+    font-weight: 300;
+  }
+
+  .type-display {
+    font-size: var(--text-display);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+  }
+
+  .type-h2 {
+    font-size: var(--text-h2);
+    line-height: 1.08;
+  }
+
+  .type-h3 {
+    font-size: var(--text-h3);
+    line-height: 1.18;
+  }
+
+  .type-lead {
+    font-size: var(--text-lead);
+    line-height: 1.55;
+  }
+
+  .type-numeric {
+    font-size: var(--text-numeric);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .eyebrow {
+    font-size: var(--text-xs);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .measure {
+    max-width: 62ch;
+  }
+
+  .section-y {
+    padding-top: var(--space-section-y);
+    padding-bottom: var(--space-section-y);
+  }
+
+  .glass {
+    background-color: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    border: 1px solid rgba(252, 251, 248, 0.6);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .glass-dark {
+    background-color: var(--glass-bg-dark);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    border: 1px solid var(--border-inverse);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .hairline {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .scrim-bottom {
+    background: linear-gradient(
+      to top,
+      rgba(26, 24, 19, 0.88) 0%,
+      rgba(26, 24, 19, 0.62) 26%,
+      rgba(26, 24, 19, 0.24) 54%,
+      rgba(26, 24, 19, 0.08) 80%,
+      rgba(26, 24, 19, 0.22) 100%
+    );
+  }
+
+  /* Затемнення зверху потрібне, щоб шапка читалася на світлому рендері */
+  .scrim-full {
+    background: linear-gradient(
+      to bottom,
+      rgba(24, 22, 18, 0.56) 0%,
+      rgba(24, 22, 18, 0.24) 18%,
+      rgba(24, 22, 18, 0.16) 40%,
+      rgba(24, 22, 18, 0.52) 74%,
+      rgba(24, 22, 18, 0.82) 100%
+    );
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Приховати візуально, залишити для скрінрідерів */
+  .sr-only-focusable:not(:focus):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Шапка сайту.
+   Правила навмисно поза @layer — вони мають перекривати утиліти Tailwind.
+   Прозорий режим вмикається самою наявністю Hero-сентинела на сторінці,
+   тому не потребує стану в React і не мерехтить при гідратації.
+   ───────────────────────────────────────────────────────────────────────── */
+[data-site-header] {
+  --header-fg: var(--text-primary);
+}
+
+body:has(#hero-sentinel) [data-site-header][data-scrolled='false']:not([data-menu-open='true']) {
+  --header-fg: var(--text-inverse);
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   MapLibre: власні контроли замалі для пальця (29px), доводимо до 40px
+   і прибираємо чужі радіуси, щоб карта не випадала з мови інтерфейсу.
+   ───────────────────────────────────────────────────────────────────────── */
+/* Подвоєний клас підвищує специфічність: стилі MapLibre підключаються
+   пізніше за globals.css і за рівної ваги перемогли б наші правила. */
+.maplibregl-ctrl.maplibregl-ctrl-group {
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in,
+.maplibregl-ctrl.maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out,
+.maplibregl-ctrl.maplibregl-ctrl-group button.maplibregl-ctrl-compass {
+  width: 40px;
+  height: 40px;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 11px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Анімації
+   ───────────────────────────────────────────────────────────────────────── */
+@keyframes oriel-slow-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+
+@keyframes oriel-scroll-hint {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes oriel-shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.slow-zoom {
+  animation: oriel-slow-zoom 18s var(--ease-in-out-soft) infinite alternate;
+  will-change: transform;
+}
+
+.scroll-hint-line::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 100%;
+  background: currentColor;
+  animation: oriel-scroll-hint 2.4s var(--ease-in-out-soft) infinite;
+}
+
+.skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-gray-light) 0%,
+    rgba(252, 251, 248, 0.85) 50%,
+    var(--color-gray-light) 100%
+  );
+  background-size: 200% 100%;
+  animation: oriel-shimmer 1.6s linear infinite;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Reduced motion
+   ───────────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .slow-zoom {
+    animation: none;
+    transform: none;
+  }
 }
